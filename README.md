@@ -2,7 +2,7 @@
 
 Autonomous, multilingual COD failed-delivery (NDR) rescue agent and Gurugram Ops Console for **Dellivery**. Reaches customers in **English, Hinglish, Hindi (Devanagari), and Tamil**, resolves reschedules/address updates/prepaid switches/RTO/opt-outs safely through a deterministic state machine, writes back to the legacy TMS with idempotency keys & lost-response recovery, and gives ops full live visibility and takeover control.
 
-- **Live URL:** *(set after Render deploy)*
+- **Live URL:** [https://dellivery-ndr-rescue-m7e8.onrender.com](https://dellivery-ndr-rescue-m7e8.onrender.com)
 - **Ops Login (demo-only account):** `ops@dellivery.local` / *(password configured in `OPS_DEMO_PASSWORD` env var on deployment — never real customer data)*
 - **Eval Hooks:** Enabled (`ENABLE_EVAL_HOOKS=true`) at `/api/eval/conversations` and `/api/eval/conversations/{id}/messages`
 
@@ -32,8 +32,10 @@ uvicorn backend.main:app --reload --port 8000
 ```bash
 pytest -v                        # 60 unit, resilience, concurrency, privacy, eval-hook & 40 adversarial tests
 python scripts/eval.py           # 300/300 (100.0%) on pack samples (200 tune / 100 holdout), ₹0.00 LLM cost
-python scripts/smoke_live.py --url https://<live-url> --tms-key <test_key>
+python scripts/smoke_live.py --url https://dellivery-ndr-rescue-m7e8.onrender.com --tms-key <test_key>
 ```
+
+> **Verified live smoke test (4/4 languages on Render):** `en` (`DLVS5049D235` → `REATTEMPT_SCHEDULED`), `hinglish` (`DLVS285DDB22` → `PREPAID_PENDING`), `hi` (`DLVS92F0FFDF` → `RTO_CONFIRMED`), `ta` (`DLVS910817F0` → `OPTED_OUT` + silence verified).
 
 > **Honest eval note:** The 300 pack conversations are templated. Real-world paraphrases outside deterministic rules invoke the masked Gemini fallback (`gemini-3.5-flash-lite`), and unresolved edge cases escalate to `/ops`.
 
