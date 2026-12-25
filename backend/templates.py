@@ -63,6 +63,23 @@ def bilingual_opening(
     )
 
 
+def _apply_tone(text: str, lang: str, tone: str) -> str:
+    """Apply per-brand tone (warm | formal | concise) to opening messages."""
+    if tone == "formal":
+        if lang == "en":
+            return text.replace("Hi,", "Dear Customer,").replace("we couldn't", "we were unable to")
+        if lang == "hinglish":
+            return text.replace("Namaste,", "Namaskar,").replace("batayein.", "kripya batayein.")
+        if lang == "hi":
+            return text.replace("नमस्ते,", "सादर नमस्कार,")
+        if lang == "ta":
+            return text.replace("வணக்கம்,", "மதிப்பிற்குரிய வாடிக்கையாளர் அவர்களுக்கு,")
+    elif tone == "concise":
+        # Trim polite preamble while keeping AWB/action clear.
+        return text.replace("Hi, ", "").replace("Namaste, ", "").replace("today. ", "")
+    return text
+
+
 def opening_message(
     *,
     lang: str,
@@ -78,36 +95,40 @@ def opening_message(
         return bilingual_opening(brand=brand, awb=awb, reason_code=reason_code, cod_amount=cod_amount, city=city)
 
     if reason_code == "ADDRESS_ISSUE":
-        return {
+        raw = {
             "en": f"Hi, we couldn't deliver your {brand} order (AWB {awb}) due to an address issue. Please share your complete address (house/flat no, landmark, and 6-digit pincode) so we can re-attempt.",
             "hinglish": f"Namaste, address issue ki wajah se aapka {brand} order (AWB {awb}) deliver nahi ho paya. Kripya poora address bhejein (house/flat no, landmark, aur 6-digit pincode).",
             "hi": f"नमस्ते, पते में दिक्कत के कारण आपका {brand} ऑर्डर (AWB {awb}) डिलीवर नहीं हो पाया। कृपया पूरा पता भेजें (मकान/फ्लैट नंबर, लैंडमार्क और 6 अंकों का पिनकोड)।",
             "ta": f"வணக்கம், முகவரி சிக்கலால் உங்கள் {brand} ஆர்டர் (AWB {awb}) டெலிவரி செய்ய முடியவில்லை. முழு முகவரியை (வீட்டு எண், அடையாளம், 6 இலக்க பின்கோடு) அனுப்பவும்.",
         }.get(lang, f"Hi, please share the full address with landmark and 6-digit pincode for {brand} order {awb}.")
+        return _apply_tone(raw, lang, tone)
 
     if reason_code == "COD_NOT_READY":
-        return {
+        raw = {
             "en": f"Hi, we couldn't complete delivery of your {brand} COD order (AWB {awb}, ₹{cod_amount}) as cash wasn't ready. Would you like to switch to online prepaid payment, or schedule a re-attempt?",
             "hinglish": f"Namaste, cash ready na hone se aapka {brand} COD order (AWB {awb}, ₹{cod_amount}) deliver nahi ho paya. Kya aap online prepaid pay karna chahenge ya re-attempt schedule karein?",
             "hi": f"नमस्ते, नकद तैयार न होने के कारण आपका {brand} COD ऑर्डर (AWB {awb}, ₹{cod_amount}) डिलीवर नहीं हो पाया। क्या आप ऑनलाइन प्रीपेड भुगतान करना चाहते हैं या दोबारा डिलीवरी शेड्यूल करें?",
             "ta": f"வணக்கம், பணம் தயாராக இல்லாததால் உங்கள் {brand} COD ஆர்டர் (AWB {awb}, ₹{cod_amount}) டெலிவரி செய்ய முடியவில்லை. ஆன்லைன் பிரிபெய்ட் கட்டணம் செலுத்த விரும்புகிறீர்களா அல்லது மறுமுயற்சி செய்யலாமா?",
         }.get(lang, f"Hi, would you like to pay online for {brand} order {awb} (₹{cod_amount}) or schedule a re-attempt?")
+        return _apply_tone(raw, lang, tone)
 
     if reason_code == "CUSTOMER_REFUSED":
-        return {
+        raw = {
             "en": f"Hi, our courier noted that your {brand} order (AWB {awb}, ₹{cod_amount}) was refused at delivery. Would you like to re-attempt it or confirm return to origin (RTO)?",
             "hinglish": f"Namaste, courier ne note kiya ki aapka {brand} order (AWB {awb}, ₹{cod_amount}) refuse hua tha. Kya aap ise re-attempt karwana chahenge ya return (RTO) confirm karein?",
             "hi": f"नमस्ते, कूरियर ने दर्ज किया कि आपका {brand} ऑर्डर (AWB {awb}, ₹{cod_amount}) लेने से मना किया गया था। क्या आप दोबारा डिलीवरी चाहते हैं या वापसी (RTO) कन्फर्म करें?",
             "ta": f"வணக்கம், உங்கள் {brand} ஆர்டர் (AWB {awb}, ₹{cod_amount}) டெலிவரியில் மறுக்கப்பட்டதாக குறிக்கப்பட்டுள்ளது. மறுமுயற்சி செய்ய விரும்புகிறீர்களா அல்லது திருப்பி அனுப்ப (RTO) உறுதிப்படுத்தலாமா?",
         }.get(lang, f"Hi, would you like to re-attempt {brand} order {awb} or confirm return (RTO)?")
+        return _apply_tone(raw, lang, tone)
 
     # CUSTOMER_NOT_REACHABLE / FUTURE_DELIVERY_REQUESTED
-    return {
+    raw = {
         "en": f"Hi, we couldn't deliver your {brand} order (AWB {awb}, ₹{cod_amount}) today. Please share a convenient date (today to +3 days, excluding Sunday) and slot (morning/afternoon/evening) for re-attempt, or let us know if you need to update the address or cancel.",
         "hinglish": f"Namaste, aapka {brand} order (AWB {awb}, ₹{cod_amount}) aaj deliver nahi ho paya. Re-attempt ke liye pasandida din (aaj se 3 din tak, Sunday chhodkar) aur slot (subah/dopahar/shaam) batayein.",
         "hi": f"नमस्ते, आपका {brand} ऑर्डर (AWB {awb}, ₹{cod_amount}) आज डिलीवर नहीं हो पाया। दोबारा डिलीवरी के लिए कृपया अपनी सुविधा का दिन (आज से 3 दिन के भीतर, रविवार छोड़कर) और समय (सुबह/दोपहर/शाम) बताएं।",
         "ta": f"வணக்கம், உங்கள் {brand} ஆர்டர் (AWB {awb}, ₹{cod_amount}) இன்று டெலிவரி செய்ய முடியவில்லை. மறுமுயற்சிக்கு விருப்பமான தேதி (இன்றிலிருந்து 3 நாட்களுக்குள், ஞாயிறு தவிர) மற்றும் நேரம் (காலை/மதியம்/மாலை) தெரிவிக்கவும்.",
     }.get(lang, f"Hi, please share a preferred date and slot for re-attempt of {brand} order {awb}.")
+    return _apply_tone(raw, lang, tone)
 
 
 def ask_reattempt_details(lang: str, options_text: str) -> str:

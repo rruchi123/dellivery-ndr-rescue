@@ -700,6 +700,60 @@ def ops_metrics(user: OpsUser = Depends(get_current_ops_user), db: Session = Dep
     }
 
 
+@app.get("/api/ops/pincodes/{pincode}")
+async def ops_check_pincode(
+    pincode: str,
+    user: OpsUser = Depends(get_current_ops_user),
+    db: Session = Depends(get_db),
+):
+    pin = pincode.strip()
+    if not pin.isdigit() or len(pin) > 7:
+        raise HTTPException(status_code=400, detail="Enter digits only (up to 7)")
+    settings = get_settings()
+    tenant = db.get(Tenant, user.tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    api_key = settings.decrypt_secret(tenant.tms_api_key_enc)
+    if not api_key or api_key == "unconfigured-demo-key":
+        raise HTTPException(status_code=503, detail="TMS key not configured")
+    client = TMSClient(settings.tms_base_url, api_key, transport=_tms_transport_override)
+    try:
+        return await client.check_pincode(pin, interactive=True)
+    except TMSError as exc:
+        raise HTTPException(status_code=502, detail=f"TMS pincode error: {exc}") from exc
+
+
+@app.post("/api/ops/conversations/{conv_id}/voice-sim")
+def ops_log_voice_sim(
+    conv_id: str,
+    user: OpsUser = Depends(get_current_ops_user),
+    db: Session = Depends(get_db),
+):
+    conv = db.get(Conversation, conv_id)
+    if not conv or conv.tenant_id != user.tenant_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    if conv.opted_out:
+        raise HTTPException(status_code=400, detail="Customer opted out — do not call")
+    ndr = db.get(NDREvent, conv.ndr_event_id)
+    script = (
+        f"Hello, this is a simulated follow-up call from Dellivery regarding your "
+        f"{ndr.brand if ndr else ''} order {conv.awb}. "
+        f"Please reply on the chat link to pick a delivery slot, update your address, switch to prepaid, or confirm return."
+    )
+    db.add(
+        TimelineEvent(
+            tenant_id=user.tenant_id,
+            conversation_id=conv.id,
+            awb=conv.awb,
+            event_type="VOICE_FOLLOWUP_SIM",
+            summary=f"Browser voice follow-up simulation triggered by {user.name} (no paid telephony)",
+            details={"simulation": True},
+        )
+    )
+    db.commit()
+    return {"ok": True, "script": script, "language": conv.language, "simulation": True}
+
+
 @app.get("/api/ops/brands")
 def list_brands(user: OpsUser = Depends(get_current_ops_user), db: Session = Depends(get_db)):
     rows = db.execute(

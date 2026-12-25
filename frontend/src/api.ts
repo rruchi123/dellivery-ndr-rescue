@@ -185,4 +185,11 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(cfg),
     }),
+  checkPincode: (pin: string) =>
+    req<{ pincode: string; valid: boolean; serviceable: boolean }>(`/api/ops/pincodes/${encodeURIComponent(pin)}`),
+  voiceSim: (id: string) =>
+    req<{ ok: boolean; script: string; language: string; simulation: boolean }>(
+      `/api/ops/conversations/${encodeURIComponent(id)}/voice-sim`,
+      { method: "POST" }
+    ),
 };

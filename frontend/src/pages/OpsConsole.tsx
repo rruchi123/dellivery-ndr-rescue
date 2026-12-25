@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   RefreshCw, LogOut, AlertTriangle, ExternalLink, UserCheck, Undo2,
-  Send, BellRing, Plus, Info, Settings, ListFilter,
+  Send, BellRing, Plus, Info, Settings, ListFilter, PhoneCall, MapPin,
 } from "lucide-react";
 import { api, BrandConfig, Metrics, OpsDetail, OpsListItem } from "../api";
 import OpsLogin from "./OpsLogin";
@@ -25,6 +25,9 @@ export default function OpsConsole() {
   const [replyText, setReplyText] = useState("");
   const [toast, setToast] = useState("");
   const [showDefs, setShowDefs] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [pinResult, setPinResult] = useState<{ pincode: string; valid: boolean; serviceable: boolean } | null>(null);
+  const [pinErr, setPinErr] = useState("");
 
   // Filters
   const [fStatus, setFStatus] = useState("");
@@ -113,6 +116,43 @@ export default function OpsConsole() {
     );
   }
 
+  async function runVoiceSim(convId: string) {
+    try {
+      const res = await api.voiceSim(convId);
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(res.script);
+        u.lang = res.language === "ta" ? "ta-IN" : res.language === "hi" ? "hi-IN" : "en-IN";
+        window.speechSynthesis.speak(u);
+      }
+      flash("Voice follow-up simulation played & logged (browser speech, no paid telephony)");
+      await loadDetail(convId);
+    } catch (e) {
+      flash(e instanceof Error ? e.message : "Voice simulation failed");
+    }
+  }
+
+  async function doPinCheck(e: React.FormEvent) {
+    e.preventDefault();
+    setPinErr("");
+    setPinResult(null);
+    try {
+      const res = await api.checkPincode(pinInput.trim());
+      setPinResult(res);
+    } catch (ex) {
+      setPinErr(ex instanceof Error ? ex.message : "Lookup failed");
+    }
+  }
+
+  function toggleBrandArray(idx: number, field: "allowed_actions" | "languages", value: string) {
+    const next = [...brands];
+    const curr = new Set(next[idx][field]);
+    if (curr.has(value)) curr.delete(value);
+    else curr.add(value);
+    next[idx] = { ...next[idx], [field]: Array.from(curr) };
+    setBrands(next);
+  }
+
   if (authed === null) return <div style={{ padding: 40, textAlign: "center" }}>Loading Ops Console...</div>;
   if (!authed) return <OpsLogin onSuccess={() => { setAuthed(true); void checkAuth(); }} />;
 
@@ -158,6 +198,7 @@ export default function OpsConsole() {
                 { label: "RTO Confirmed", val: metrics.rto_confirmed },
                 { label: "Re-attempt Success*", val: metrics.reattempt_success_pct != null ? `${metrics.reattempt_success_pct}%` : "No deliveries yet" },
                 { label: "₹ LLM / Rescued", val: `₹${metrics.llm_cost_per_rescued_inr.toFixed(3)}` },
+                { label: "₹ Est. Total / Rescued", val: `₹${metrics.total_cost_per_rescued_inr.toFixed(2)}` },
               ].map((m) => (
                 <div key={m.label} className="card" style={{ padding: "10px 12px" }}>
                   <div style={{ fontSize: "0.72rem", color: "var(--muted)", fontWeight: 600 }}>{m.label}</div>
@@ -195,33 +236,76 @@ export default function OpsConsole() {
         </div>
 
         {tab === "brands" ? (
-          <div className="card" style={{ padding: 16 }}>
-            <h3 style={{ marginTop: 0 }}>Per-brand Configuration (tone, allowed actions, languages)</h3>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12 }}>
-              {brands.map((b, idx) => (
-                <div key={b.brand} className="card" style={{ padding: 12, background: "#f8fafc" }}>
-                  <div style={{ fontWeight: 700, marginBottom: 8 }}>{b.brand}</div>
-                  <label style={{ fontSize: "0.74rem", fontWeight: 600 }}>Tone</label>
-                  <select
-                    className="select"
-                    value={b.tone}
-                    onChange={(e) => {
-                      const next = [...brands];
-                      next[idx] = { ...b, tone: e.target.value as BrandConfig["tone"] };
-                      setBrands(next);
-                    }}
-                    style={{ marginBottom: 8 }}
-                  >
-                    <option value="warm">Warm</option>
-                    <option value="formal">Formal</option>
-                    <option value="concise">Concise</option>
-                  </select>
-                  <div style={{ fontSize: "0.74rem", color: "var(--muted)", marginBottom: 8 }}>
-                    Allowed: {b.allowed_actions.join(", ")} • Langs: {b.languages.join(", ")}
-                  </div>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => void saveBrand(b)}>Save</button>
+          <div style={{ display: "grid", gap: 14 }}>
+            <div className="card" style={{ padding: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+                <MapPin size={16} color="var(--primary)" />
+                <h3 style={{ margin: 0, fontSize: "1rem" }}>Live Pincode Serviceability Check</h3>
+              </div>
+              <form onSubmit={(e) => void doPinCheck(e)} style={{ display: "flex", gap: 8, maxWidth: 420, alignItems: "center" }}>
+                <input className="input" placeholder="e.g. 560038 or 999999" value={pinInput} onChange={(e) => setPinInput(e.target.value)} />
+                <button type="submit" className="btn btn-primary btn-sm">Check</button>
+              </form>
+              {pinErr && <div style={{ fontSize: "0.78rem", color: "var(--danger)", marginTop: 6 }}>{pinErr}</div>}
+              {pinResult && (
+                <div style={{ fontSize: "0.8rem", marginTop: 8 }}>
+                  <strong>{pinResult.pincode}</strong> — valid: <strong>{String(pinResult.valid)}</strong>, serviceable:{" "}
+                  <strong style={{ color: pinResult.serviceable ? "var(--ok)" : "var(--danger)" }}>{String(pinResult.serviceable)}</strong>
                 </div>
-              ))}
+              )}
+            </div>
+
+            <div className="card" style={{ padding: 16 }}>
+              <h3 style={{ marginTop: 0 }}>Per-brand Configuration (tone, allowed actions, languages)</h3>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 12 }}>
+                {brands.map((b, idx) => (
+                  <div key={b.brand} className="card" style={{ padding: 12, background: "#f8fafc" }}>
+                    <div style={{ fontWeight: 700, marginBottom: 8 }}>{b.brand}</div>
+                    <label style={{ fontSize: "0.74rem", fontWeight: 600 }}>Tone</label>
+                    <select
+                      className="select"
+                      value={b.tone}
+                      onChange={(e) => {
+                        const next = [...brands];
+                        next[idx] = { ...b, tone: e.target.value as BrandConfig["tone"] };
+                        setBrands(next);
+                      }}
+                      style={{ marginBottom: 8 }}
+                    >
+                      <option value="warm">Warm</option>
+                      <option value="formal">Formal</option>
+                      <option value="concise">Concise</option>
+                    </select>
+                    <div style={{ fontSize: "0.74rem", fontWeight: 600, marginBottom: 4 }}>Allowed actions</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8, fontSize: "0.74rem" }}>
+                      {["reattempt", "address_update", "prepaid", "rto"].map((act) => (
+                        <label key={act} style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
+                          <input
+                            type="checkbox"
+                            checked={b.allowed_actions.includes(act)}
+                            onChange={() => toggleBrandArray(idx, "allowed_actions", act)}
+                          />
+                          {act}
+                        </label>
+                      ))}
+                    </div>
+                    <div style={{ fontSize: "0.74rem", fontWeight: 600, marginBottom: 4 }}>Languages</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10, fontSize: "0.74rem" }}>
+                      {["en", "hinglish", "hi", "ta"].map((lng) => (
+                        <label key={lng} style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
+                          <input
+                            type="checkbox"
+                            checked={b.languages.includes(lng)}
+                            onChange={() => toggleBrandArray(idx, "languages", lng)}
+                          />
+                          {lng}
+                        </label>
+                      ))}
+                    </div>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => void saveBrand(b)}>Save</button>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         ) : (
@@ -316,6 +400,16 @@ export default function OpsConsole() {
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleAction(() => api.triggerReminder(detail.id), "Processed reminder / handoff")}>
                           <BellRing size={13} /> Remind / Handoff
                         </button>
+                        {!detail.opted_out && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            title="Browser speech synthesis simulation (no paid telephony)"
+                            onClick={() => void runVoiceSim(detail.id)}
+                          >
+                            <PhoneCall size={13} /> Voice Call (Sim)
+                          </button>
+                        )}
                       </div>
                     </div>
 

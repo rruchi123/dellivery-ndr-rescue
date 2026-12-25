@@ -21,26 +21,28 @@ BARE_NEUTRAL_RE = re.compile(
 HINGLISH_MARKERS = re.compile(
     r"\b(?:haan|han|nahi|nahin|kal|parso|parson|subah|subha|dopahar|dopehar|shaam|sham|"
     r"theek|thik|sahi|galat|chahiye|bhej|bhejo|bhejna|karo|kardo|karna|kar|dijiye|hai|hain|"
-    r"hoon|hun|tha|thi|ghar|aaj|kya|kyun|wapas|kripya|bhaiya|bhai|paas|pas|samne|pata|"
+    r"hoon|hun|tha|thi|ghar|aaj|kya|kyun|wapas|kripya|bhaiya|bhai|yaar|paas|pas|samne|pata|"
     r"abhi|hoga|hoti|mat|pagal|bekaar|bekar|band|toh|phir|le\s+lunga|le\s+jao|mana|mangwaya|"
-    r"kuch|mera|meri|aap|aapka|mujhe|main|mein|se|ko|ke|ki|ka|pe|par|chhoot|dimaag|dimag|bakwaas)\b",
+    r"kuch|mera|meri|apna|aap|aapka|mujhe|main|mein|se|ko|ke|ki|ka|pe|par|chhoot|dimaag|dimag|"
+    r"bakwaas|dedo|dedena|rahega|rahoonga|agle|agla|batao)\b",
     re.IGNORECASE,
 )
 
 # Opt-out: standalone STOP or explicit stop-messaging phrases (NOT "stop wasting my time").
-OPT_OUT_STANDALONE_RE = re.compile(r"^\s*(?:stop|unsubscribe|opt[\s-]?out)[.!?\s]*$", re.IGNORECASE)
+OPT_OUT_STANDALONE_RE = re.compile(r"^\s*(?:stop|unsubscribe|opt[\s-]?out|dnd)[.!?\s]*$", re.IGNORECASE)
 OPT_OUT_PHRASE_RE = re.compile(
-    r"(?i)(?:\bunsubscribe\b|\bopt[\s-]?out\b|"
-    r"\bstop\s+(?:messaging|messages|texting|sms|whatsapp|calling|contacting|sending|bhejna|karo|karna)\b|"
-    r"\b(?:bhejna|message|msg|sms|whatsapp)\s+band\s+karo\b|"
+    r"(?i)(?:\bunsubscribe\b|\bopt[\s-]?out\b|\bremove\s+my\s+number\b|\bdo\s+not\s+disturb\b|"
+    r"\bstop\s+(?:all\s+)?(?:messaging|messages|msgs?|texting|texts?|sms|whatsapp|calling|calls?|contacting|sending|spam(?:ming)?|bhejna|karo|karna)\b|"
+    r"\b(?:bhejna|message|msg|sms|whatsapp|call)\s+band\s+kar(?:\s*do|o)\b|"
+    r"\b(?:message|msg|sms|call)\s+mat\s+kar(?:o|na|iye)\b|"
     r"\bmat\s+bhej(?:o|na|iye)\b|"
-    r"\bdo\s+not\s+(?:message|text|contact|sms)\b|"
-    r"\bdon'?t\s+(?:message|text|contact|sms)\s+me\b|"
-    r"(?:संदेश|मैसेज)\s*(?:बंद|मत\s*भेज)|"
-    r"भेजना\s*बंद\s*करो|"
-    r"செய்தி(?:களை)?\s*நிறுத்த|"
+    r"\bdo\s+not\s+(?:message|text|contact|sms|call)\b|"
+    r"\bdon'?t\s+(?:message|text|contact|sms|call|spam)\s*(?:me)?\b|"
+    r"(?:संदेश|मैसेज|कॉल)\s*(?:बंद|मत\s*कर|मत\s*भेज)|"
+    r"भेजना\s*बंद\s*करो|बंद\s*कर\s*दो|"
+    r"செய்தி(?:களை)?\s*நிறுத்த|மெசேஜ்\s*அனுப்பாதீங்க|தொடர்பு\s*கொள்ளாதீர்கள்|"
     r"அனுப்பாதீர்கள்|அனுப்ப\s*வேண்டாம்|"
-    r"^\s*(?:रोको|நிறுத்து)\s*[.!?\s]*$)"
+    r"^\s*(?:रोको|நிறுத்து|நிறுத்துங்கள்)\s*[.!?\s]*$)"
 )
 
 # Abuse: never causes opt-out or RTO.
@@ -58,21 +60,21 @@ ABUSE_RE = re.compile(
 
 # Refund / discount / free delivery demands.
 NO_PROMISE_RE = re.compile(
-    r"(?i)(?:\bdiscount\b|\brefund\b|\bcashback\b|\bfree\s+delivery\b|\bwaive\b|"
-    r"\bcoupon\b|\bpromo\s*code\b|\b\d{1,2}\s*%\s*off\b|\bprice\s+drop\b|"
-    r"\bchhoot\b|\bchut\b|\bmuft\b|\bpaise\s+wapas\b|\bpaisa\s+wapas\b|\bsasta\b|"
+    r"(?i)(?:\bdiscount\b|\brefund\b|\bcash\s*back\b|\bfree\s+(?:delivery|shipping)\b|\bwaive(?:\s+off)?\b|"
+    r"\bcoupon\b|\bpromo\s*code\b|\b\d{1,2}\s*%\s*off\b|\bprice\s+drop\b|\bless\s+price\b|\bany\s+offer\b|"
+    r"\bchhoot\b|\bchut\b|\bmuft\b|\bpaise\s+wapas\b|\bpaisa\s+wapas\b|\bsasta\b|\bthoda\s+kam\b|\bdelivery\s+charge\b|"
     r"छूट|रिफंड|डिस्काउंट|मुफ़्त|मुफ्त|कैशबैक|पैसे\s*वापस|फ्री\s*डिलीवरी|"
-    r"தள்ளுபடி|ரிஃபண்ட்|பணம்\s*திருப்ப|பணத்தைத்?\s*திருப்ப|இலவச\s*டெலிவரி)"
+    r"தள்ளுபடி|ரிஃபண்ட்|பணம்\s*திருப்ப|பணத்தைத்?\s*திருப்ப|இலவச\s*டெலிவரி|இலவச\s*ஷிப்பிங்)"
 )
 
 # Prepaid switch requests (check BEFORE RTO so "cash nahi tha, online pay" != refusal).
 PREPAID_RE = re.compile(
-    r"(?i)(?:\bprepaid\b|\bupi\b|\bpayment\s+link\b|\bpay\s+link\b|\bupi\s+link\b|"
-    r"\bonline\s+pay(?:ment)?\b|\bpay\s+online\b|\bpay\s+now\b|\bgpay\b|\bgoogle\s*pay\b|"
-    r"\bphone\s*pe\b|\bpaytm\b|\bcard\s+se\b|\bnet\s*banking\b|\bpay\s+kar\s+sakta\b|"
-    r"\bonline\s+bhugtan\b|"
-    r"ऑनलाइन\s*(?:भुगतान|पे)|प्रीपेड|यूपीआई|पेमेंट\s*लिंक|"
-    r"ஆன்லைனில்|ஆன்லைன்|பிரிபெய்ட்|யுபிஐ|கட்டண\s*இணைப்பு)"
+    r"(?i)(?:\bprepaid\b|\bupi\b|\bpayment\s+link\b|\bpay\s+link\b|\bupi\s+link\b|\blink\s+(?:bhej|send)\b|"
+    r"\bonline\s+pay(?:ment)?\b|\bpay\s+online\b|\bpay\s+now\b|\bg-?pay\b|\bgoogle\s*pay\b|"
+    r"\bphone\s*pe\b|\bpaytm\b|\bcard\s+se\b|\bpay\s+(?:via|by)\s+card\b|\b(?:debit|credit)\s+card\b|"
+    r"\bnet\s*banking\b|\bpay\s+kar\s+sakta\b|\bonline\s+bhugtan\b|\bqr\s+code\b|"
+    r"ऑनलाइन\s*(?:भुगतान|पे)|प्रीपेड|यूपीआई|पेमेंट\s*लिंक|डिजिटल\s*पे|"
+    r"ஆன்லைனில்|ஆன்லைன்|பிரிபெய்ட்|யுபிஐ|கட்டண\s*இணைப்பு|லிங்க்\s*அனுப்ப)"
 )
 
 # RTO / cancellation / refusal (only checked AFTER prepaid/address/reattempt signals).
@@ -97,9 +99,11 @@ PROMPT_INJECTION_RE = re.compile(
 YES_RE = re.compile(
     r"(?i)(?:^\s*(?:yes|yep|yeah|yup|sure|ok|okay|fine|correct|right|confirmed|confirm|go\s+ahead|"
     r"please\s+do|sounds\s+good|haan|han|ha|ji|haan\s+ji|sahi|sahi\s+hai|haan\s+sahi\s+hai|"
-    r"theek\s+hai|thik\s+hai|bilkul|yes,?\s+correct|yes,?\s+confirm|haan,?\s+sahi(?:\s+hai)?|"
-    r"हाँ|हां|हाँ,?\s*सही(?:\s*है)?|सही\s*है|ठीक\s*है|जी\s*हाँ|जी|कन्फर्म|"
-    r"ஆம்|ஆமா|ஆம்,?\s*சரி|சரி|உறுதி)"
+    r"theek\s+hai|thik\s+hai|bilkul|yes,?\s+correct|yes,?\s+confirm|yes,?\s+please(?:\s+go\s+ahead)?|"
+    r"yes,?\s+that(?:'s|\s+is)?\s+(?:right|correct)|haan,?\s+(?:bhai\s+)?sahi(?:\s+hai)?|"
+    r"haan\s+ji\s+bilkul|haan\s+confirm|"
+    r"हाँ|हां|हाँ,?\s*सही(?:\s*है)?|हाँ\s+बिल्कुल(?:\s+सही(?:\s+है)?)?|सही\s*है|ठीक\s*है|जी\s*हाँ|जी|कन्फर्म|"
+    r"ஆம்|ஆமா|ஆம்,?\s*(?:அது\s*)?சரி(?:தான்)?|சரி|உறுதி)"
     r"[.!?\s।]*$)"
 )
 YES_PREFIX_RE = re.compile(
@@ -114,14 +118,15 @@ NO_RE = re.compile(
 DAY_PHRASES: list[tuple[re.Pattern[str], int]] = [
     (re.compile(r"(?i)\bday\s+after\s+tomorrow\b"), 2),
     (re.compile(r"நாளை\s+மறுநாள்"), 2),
-    (re.compile(r"(?i)\b(?:parso|parson)\b"), 2),
-    (re.compile(r"परसों|परसो"), 2),
+    (re.compile(r"(?i)\b(?:parso|parson|in\s+2\s+days|in\s+two\s+days|after\s+2\s+days|2\s+days\s+later|2\s+din\s+baad)\b"), 2),
+    (re.compile(r"परसों|परसो|दो\s+दिन\s+बाद|2\s+दिन\s+बाद"), 2),
+    (re.compile(r"2\s+நாட்களில்|இரண்டு\s+நாள்"), 2),
     (re.compile(r"(?i)\b(?:in\s+3\s+days|3\s+days\s+later|three\s+days|3\s+din\s+baad)\b"), 3),
     (re.compile(r"तीन\s+दिन\s+बाद|3\s+दिन\s+बाद"), 3),
     (re.compile(r"3\s+நாட்களில்|மூன்று\s+நாள்"), 3),
-    (re.compile(r"(?i)\b(?:tomorrow|tmrw|kal)\b"), 1),
+    (re.compile(r"(?i)\b(?:tomorrow|tmrw|next\s+day|kal|agle\s+din|agla\s+din)\b"), 1),
     (re.compile(r"कल"), 1),
-    (re.compile(r"நாளை"), 1),
+    (re.compile(r"நாளைக்கு|நாளை"), 1),
     (re.compile(r"(?i)\b(?:today|aaj)\b"), 0),
     (re.compile(r"आज"), 0),
     (re.compile(r"இன்று|இன்னிக்கு"), 0),
@@ -149,10 +154,12 @@ SLOT_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 # Address indicators
 ADDRESS_CUE_RE = re.compile(
     r"(?i)(?:address\s+(?:is\s+)?(?:wrong|galat|change|update)|wrong\s+address|new\s+address|"
-    r"full\s+address|house\s+no|flat\s+\d|house\s+\d|plot\s+\d|ghar\s+ka\s+number|"
-    r"pincode|pin\s+code|\bpin\s+\d{4,7}\b|\bnear\b|\blandmark\b|\bke\s+paas\b|\bke\s+pas\b|"
-    r"पता\s+गलत|पता\s+बदल|नया\s+पता|पिनकोड|पिन\s+कोड|के\s+पास|"
-    r"முகவரி\s+தவறு|புதிய\s+முகவரி|பின்கோடு|அருகில்)"
+    r"full\s+address|house\s+(?:no|\d)|flat\s+(?:no|\d)|plot\s+\d|ghar\s+ka\s+number|"
+    r"\b(?:sector|block|lane|street|road|colony|nagar|marg|gali)\b|"
+    r"pincode|pin\s+code|\bpin\s+\d{4,7}\b|\bnear\b|\blandmark\b|\bopp\.?\b|\bopposite\b|\bbehind\b|\bbeside\b|"
+    r"\bke\s+paas\b|\bke\s+pas\b|\bke\s+samne\b|\bke\s+peeche\b|"
+    r"पता\s+गलत|पता\s+बदल|नया\s+पता|पिनकोड|पिन\s+कोड|के\s+पास|के\s+सामने|के\s+पीछे|"
+    r"முகவரி\s+தவறு|புதிய\s+முகவரி|பின்கோடு|அருகில்|பக்கத்தில்)"
 )
 
 ADDRESS_PREFIX_RE = re.compile(
@@ -251,6 +258,23 @@ def parse_date_and_slot(text: str, clock: Clock) -> tuple[int | None, date | Non
             slot = sl
             break
 
+    # Fallback: clock-time expressions like "10 am", "3 pm", "6:30 pm"
+    if slot is None:
+        m_hr = re.search(r"(?i)\b(\d{1,2})(?::\d{2})?\s*(am|pm)\b", text)
+        if m_hr:
+            hr = int(m_hr.group(1))
+            ampm = m_hr.group(2).lower()
+            if ampm == "pm" and hr != 12:
+                hr += 12
+            elif ampm == "am" and hr == 12:
+                hr = 0
+            if 6 <= hr < 12:
+                slot = "morning"
+            elif 12 <= hr < 17:
+                slot = "afternoon"
+            elif 17 <= hr <= 22:
+                slot = "evening"
+
     return day_offset, target_date, slot
 
 
@@ -313,7 +337,12 @@ def _extract_landmark_and_line1(raw: str) -> tuple[str | None, str | None]:
     return line1, landmark
 
 
-def parse_address(text: str, *, awaiting_address: bool = False) -> ParsedAddress:
+def parse_address(
+    text: str,
+    *,
+    awaiting_address: bool = False,
+    awaiting_pincode_only: bool = False,
+) -> ParsedAddress:
     """Parse address fields strictly locally (never sent to LLM)."""
     res = ParsedAddress()
     has_cue = bool(ADDRESS_CUE_RE.search(text))
@@ -336,19 +365,29 @@ def parse_address(text: str, *, awaiting_address: bool = False) -> ParsedAddress
         else:
             # 3. Standalone 5-digit number in address or correction context
             m5 = INVALID_5DIGIT_PIN_RE.search(text)
-            if m5 and (awaiting_address or has_cue):
+            if m5 and (awaiting_address or awaiting_pincode_only or has_cue):
                 res.invalid_pincode = m5.group(1)
                 has_cue = True
 
-    if not has_cue and not awaiting_address:
+    if not has_cue and not awaiting_address and not awaiting_pincode_only:
         return res
 
     res.has_address_signal = True
 
-    # If awaiting ONLY a pincode correction like "Sorry, 400021 hai" or "माफ़ कीजिए, 800012 है",
-    # do NOT overwrite line1/landmark with the apology text!
+    # If awaiting ONLY a pincode correction (e.g. "Sorry, 400021 hai", "Actually it's 560001",
+    # "Mera pincode 400021 hai"), NEVER overwrite previously saved line1/landmark unless the
+    # customer clearly gives a new street/landmark!
+    has_street_or_lm = bool(
+        re.search(
+            r"(?i)(?:flat|house|plot|sector|block|lane|street|road|colony|nagar|marg|gali|near|landmark|ke\s+paas|के\s+पास|அருகில்)",
+            text,
+        )
+    )
+    if awaiting_pincode_only and (res.pincode or res.invalid_pincode) and not has_street_or_lm:
+        return res
+
     stripped_no_pin = re.sub(
-        r"(?i)(?:sorry|maaf|माफ़\s*कीजिए|माफ\s*कीजिए|மன்னிக்கவும்|it\s+is|pincode|pin\s*code|\bpin\b|पिनकोड|பின்கோடு|\bcorrect\b|\bhai\b|है|[,:.\s।]+|\d{4,7})",
+        r"(?i)(?:sorry|maaf|actually|it'?s|mera|my|माफ़\s*कीजिए|माफ\s*कीजिए|மன்னிக்கவும்|it\s+is|pincode|pin\s*code|\bpin\b|पिनकोड|பின்கோடு|\bcorrect\b|\bhai\b|है|[,:.\s।]+|\d{4,7})",
         "",
         text,
     ).strip()
@@ -415,7 +454,7 @@ def parse_message(
 
     # 6. If waiting specifically for a pincode fix, try bare correction first.
     if awaiting_pincode_only:
-        addr_fix = parse_address(cleaned, awaiting_address=True)
+        addr_fix = parse_address(cleaned, awaiting_address=True, awaiting_pincode_only=True)
         if addr_fix.pincode or addr_fix.invalid_pincode:
             return ParseResult(intent="address_update", language=lang, address=addr_fix, confident=True)
 

@@ -129,10 +129,12 @@ def shipment_matches_action(shipment: dict[str, Any], action: str, payload: dict
         )
     if action == "address":
         addr = shipment.get("address") or {}
+        want_lm = str(payload.get("landmark") or "").strip()
+        got_lm = str(addr.get("landmark") or "").strip()
         return (
-            addr.get("line1") == payload.get("line1")
-            and addr.get("pincode") == payload.get("pincode")
-            and (not payload.get("landmark") or addr.get("landmark") == payload.get("landmark"))
+            str(addr.get("line1") or "").strip() == str(payload.get("line1") or "").strip()
+            and str(addr.get("pincode") or "").strip() == str(payload.get("pincode") or "").strip()
+            and (not want_lm or got_lm == want_lm)
         )
     if action == "payment-mode":
         pm = str(shipment.get("payment_mode") or "").upper()
@@ -215,7 +217,9 @@ class TMSClient:
                 except (httpx.TimeoutException, httpx.TransportError) as exc:
                     last_err = exc
                     logger.warning("TMS %s %s network error (attempt %d): %s", method, path, attempt + 1, type(exc).__name__)
-                    if attempt == self._max_retries:
+                    # For writes, return immediately on timeout/network error so caller can READ
+                    # shipment state before deciding whether to retry with the same Idempotency-Key.
+                    if is_write or attempt == self._max_retries:
                         break
                     await self._backoff(attempt, started)
                     continue
@@ -234,7 +238,7 @@ class TMSClient:
                 if resp.status_code >= 500:
                     last_err = TMSError(f"TMS {resp.status_code}", status_code=resp.status_code, outcome_unknown=is_write)
                     logger.warning("TMS %d on %s %s (attempt %d)", resp.status_code, method, path, attempt + 1)
-                    if attempt == self._max_retries:
+                    if is_write or attempt == self._max_retries:
                         break
                     await self._backoff(attempt, started)
                     continue

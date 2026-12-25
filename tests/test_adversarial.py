@@ -62,6 +62,54 @@ CASES: list[tuple[str, str, dict]] = [
 ]
 
 
+def test_clock_time_spoken_tamil_and_pincode_correction_safety():
+    # Clock times -> morning/afternoon/evening
+    r_am = parse_message("Please come tomorrow at 10 am", MONDAY)
+    assert r_am.intent == "reattempt" and r_am.day_offset == 1 and r_am.slot == "morning"
+    r_pm = parse_message("Tomorrow 3:30 pm works", MONDAY)
+    assert r_pm.intent == "reattempt" and r_pm.day_offset == 1 and r_pm.slot == "afternoon"
+    r_ev = parse_message("Come tomorrow 6 pm", MONDAY)
+    assert r_ev.intent == "reattempt" and r_ev.day_offset == 1 and r_ev.slot == "evening"
+
+    # Spoken Tamil tomorrow ("நாளைக்கு")
+    r_ta = parse_message("நாளைக்கு மாலை வாருங்கள்", MONDAY)
+    assert r_ta.intent == "reattempt" and r_ta.day_offset == 1 and r_ta.slot == "evening"
+
+    # Verbose pincode fix must NOT overwrite saved line1/landmark
+    r_fix = parse_message(
+        "Actually it's 560038",
+        MONDAY,
+        state="AWAIT_DETAILS",
+        pending_action="address_update",
+        awaiting_pincode_only=True,
+    )
+    assert r_fix.intent == "address_update"
+    assert r_fix.address.pincode == "560038"
+    assert r_fix.address.line1 is None
+    assert r_fix.address.landmark is None
+
+    # Broader opt-out / yes confirmation paraphrases
+    assert parse_message("don't spam me", MONDAY).intent == "opt_out"
+    assert parse_message("Yes, please go ahead", MONDAY, state="AWAIT_CONFIRM").intent == "confirm_yes"
+
+
+def test_brand_tone_changes_opening_copy():
+    from backend.templates import opening_message
+
+    warm = opening_message(
+        lang="en", preferred_language="en", brand="Wakefit", awb="AWB1", reason_code="CUSTOMER_NOT_REACHABLE", cod_amount=500, city="Mumbai", tone="warm"
+    )
+    formal = opening_message(
+        lang="en", preferred_language="en", brand="Wakefit", awb="AWB1", reason_code="CUSTOMER_NOT_REACHABLE", cod_amount=500, city="Mumbai", tone="formal"
+    )
+    concise = opening_message(
+        lang="en", preferred_language="en", brand="Wakefit", awb="AWB1", reason_code="CUSTOMER_NOT_REACHABLE", cod_amount=500, city="Mumbai", tone="concise"
+    )
+    assert warm != formal
+    assert warm != concise
+    assert formal.startswith("Dear Customer,")
+
+
 @pytest.mark.parametrize("text,expected_intent,checks", CASES)
 def test_adversarial_and_paraphrased_cases(text: str, expected_intent: str, checks: dict):
     res = parse_message(text, MONDAY)
