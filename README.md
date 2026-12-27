@@ -105,4 +105,4 @@ Note on the eval score: the 300 sample conversations in the pack follow repeatab
 
 ## AI usage log
 
-Used an AI coding assistant during development to scaffold and iterate on the FastAPI backend, React UI, test suite, and documentation. All TMS API shapes were verified directly against the live sandbox (`docs/tms_notes.md`), and all claims in this README match commands run locally and against the deployed Render URL. At runtime, Gemini 3.5 Flash-Lite is used strictly as a masked JSON intent classifier fallback.
+Google Antigravity generated the initial backend, React UI, tests and docs from a written spec prepared with Claude. Claude reviewed the code, and GitHub Copilot made the later fixes. At runtime, Gemini is used only to classify unclear messages, with personal details masked.
