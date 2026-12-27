@@ -87,6 +87,29 @@ export default function OpsConsole() {
     if (authed && selectedId) void loadDetail(selectedId);
   }, [authed, selectedId, loadDetail]);
 
+  useEffect(() => {
+    if (!authed) return;
+    let active = true;
+    let inFlight = false;
+    const refresh = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try {
+        if (tab !== "brands") await refreshList();
+        if (active && selectedId) await loadDetail(selectedId);
+      } catch {
+        // Keep the current console view if a background refresh temporarily fails.
+      } finally {
+        inFlight = false;
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 6000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [authed, tab, selectedId, refreshList, loadDetail]);
+
   async function tryDemo() {
     try {
       const res = await api.createDemo({ reason_code: "CUSTOMER_NOT_REACHABLE", language: "hinglish", customer_name: "Ops Demo" });

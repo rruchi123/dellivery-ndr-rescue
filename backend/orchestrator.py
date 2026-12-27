@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -44,6 +45,11 @@ logger = logging.getLogger(__name__)
 
 # Per-conversation locks to serialize concurrent messages (e.g., double-tap "Yes").
 _CONV_LOCKS: dict[str, asyncio.Lock] = {}
+CHANGE_REQUEST_RE = re.compile(
+    r"(?i)(?:\b(?:change|different|update|modify|reschedule|switch|cancel|return|new\s+date|new\s+address)\b|"
+    r"\b(?:badal\w*|naya\s+address|nayi\s+date|wapas)\b|बदल|नई\s+तारीख|नया\s+पता|वापस|रद्द|"
+    r"மாற்ற|தேதி|முகவரி|திருப்பி)"
+)
 
 
 def _get_conv_lock(conv_id: str) -> asyncio.Lock:
@@ -373,6 +379,13 @@ class Orchestrator:
                 _add_message(db, conv, "outbound", "agent", msg)
                 db.commit()
                 return [msg]
+            if parsed.intent in {"reattempt", "address_update", "prepaid", "rto"} or CHANGE_REQUEST_RE.search(cleaned):
+                conv.needs_attention = True
+                _add_timeline(db, conv, "CHANGE_REQUEST_AFTER_CONFIRMATION", "Customer requested a change after the outcome was confirmed")
+                msg = templates.ops_followup_message(conv.language)
+                _add_message(db, conv, "outbound", "agent", msg, meta={"kind": "ops_handoff"})
+                db.commit()
+                return [msg]
             _add_timeline(db, conv, "IGNORED_FINAL", f"Conversation already in state {conv.state}")
             db.commit()
             return []
@@ -521,7 +534,9 @@ class Orchestrator:
 
         # 8. REATTEMPT (date & slot validation with IST clock & no Sundays)
         if intent == "reattempt":
-            return self._handle_reattempt_step(db, conv, parsed.target_date, parsed.slot)
+            return self._handle_reattempt_step(
+                db, conv, parsed.target_date, parsed.slot, clear_existing=parsed.date_negated
+            )
 
         # 9. RTO ("not ordered" / "don't want it") → confirm once, no arguing
         if intent == "rto":
@@ -549,8 +564,14 @@ class Orchestrator:
         conv: Conversation,
         target_date: date | None,
         slot: str | None,
+        *,
+        clear_existing: bool = False,
     ) -> list[str]:
-        payload = dict(conv.pending_payload or {}) if conv.pending_action == "reattempt" else {}
+        payload = (
+            {}
+            if clear_existing
+            else dict(conv.pending_payload or {}) if conv.pending_action == "reattempt" else {}
+        )
         if target_date is not None:
             payload["date"] = target_date.isoformat()
         if slot is not None:

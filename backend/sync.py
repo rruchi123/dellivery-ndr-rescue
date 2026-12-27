@@ -100,7 +100,7 @@ async def sync_open_ndrs_for_tenant(
     clock: Clock,
     scheduler: ReminderScheduler | None = None,
     auto_start_new: bool = True,
-    max_pages: int = 2,
+    max_pages: int = 3,
 ) -> dict[str, int]:
     """Poll open NDRs (bounded pages to respect 30 rpm & avoid backlog blast)."""
     settings = get_settings()
@@ -114,9 +114,10 @@ async def sync_open_ndrs_for_tenant(
     auto_started = 0
     cutoff = tenant.startup_cutoff_at
 
-    page: int | None = 1
+    pages_to_read = [1]
     pages = 0
-    while page is not None and pages < max_pages:
+    while pages_to_read and pages < max_pages:
+        page = pages_to_read.pop(0)
         try:
             body = await client.get_ndr_page(status="open", page=page, per_page=50, interactive=False)
         except TMSError as exc:
@@ -136,8 +137,18 @@ async def sync_open_ndrs_for_tenant(
                     auto_started += 1
                     if scheduler and conv.next_reminder_at:
                         scheduler.schedule(conv.id, conv.next_reminder_at)
-        next_p = body.get("next_page")
-        page = int(next_p) if next_p else None
+        if pages == 0:
+            total = body.get("total")
+            per_page = int(body.get("per_page") or 50)
+            if total is not None and per_page > 0:
+                last_page = max(1, (int(total) + per_page - 1) // per_page)
+                first_tail_page = max(2, last_page - max_pages + 2)
+                pages_to_read.extend(range(first_tail_page, last_page + 1))
+            else:
+                next_page = body.get("next_page")
+                if next_page:
+                    start_page = int(next_page)
+                    pages_to_read.extend(range(start_page, start_page + max_pages - 1))
         pages += 1
 
     return {"fetched": fetched, "new": created_count, "auto_started": auto_started}
@@ -227,7 +238,7 @@ async def background_loop(orchestrator: Orchestrator, scheduler: ReminderSchedul
                 tenant = db.get(Tenant, DEFAULT_TENANT_ID)
                 if tenant:
                     await sync_open_ndrs_for_tenant(
-                        db, tenant, clock=orchestrator.clock, scheduler=scheduler, auto_start_new=True, max_pages=1
+                        db, tenant, clock=orchestrator.clock, scheduler=scheduler, auto_start_new=True, max_pages=3
                     )
                 await reconcile_unknown_outbox(db)
         except asyncio.CancelledError:

@@ -94,6 +94,13 @@ async def lifespan(_app: FastAPI):
         reloaded = _scheduler.reload_from_db(db)
         logger.info("Startup complete; reloaded %d pending reminders into memory", reloaded)
 
+    if settings.app_base_url.lower().startswith("https://"):
+        webhook_url = f"{settings.app_base_url}/api/webhooks/tms/{settings.webhook_secret}"
+        try:
+            await TMSClient(settings.tms_base_url, settings.tms_api_key).register_webhook(webhook_url)
+        except Exception as exc:
+            logger.warning("TMS webhook registration failed: %s", type(exc).__name__)
+
     bg_task = None
     if settings.enable_background_sync and settings.tms_api_key:
         bg_task = asyncio.create_task(background_loop(_orchestrator, _scheduler))

@@ -29,10 +29,35 @@ export default function ChatPage() {
   const [listening, setListening] = useState(false);
   const [voiceSim, setVoiceSim] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const chatFetchGeneration = useRef(0);
 
   useEffect(() => {
     if (!token) return;
-    api.getChat(token).then(setChat).catch((e) => setErr(e.message));
+    let active = true;
+    let inFlight = false;
+    let hasLoaded = false;
+    const refresh = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      const generation = chatFetchGeneration.current;
+      try {
+        const fresh = await api.getChat(token);
+        if (active && generation === chatFetchGeneration.current) {
+          setChat(fresh);
+          hasLoaded = true;
+        }
+      } catch (e) {
+        if (active && !hasLoaded) setErr(e instanceof Error ? e.message : "Failed to load chat");
+      } finally {
+        inFlight = false;
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 6000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [token]);
 
   useEffect(() => {
@@ -51,6 +76,7 @@ export default function ChatPage() {
     if (!token || sending) return;
     const msg = (textOverride ?? input).trim();
     if (!msg) return;
+    chatFetchGeneration.current += 1;
     setSending(true);
     setErr("");
     if (!textOverride) setInput("");

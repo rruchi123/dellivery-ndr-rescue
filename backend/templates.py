@@ -352,6 +352,15 @@ def write_failed_message(lang: str) -> str:
     }.get(lang, "Could not update automatically. Flagged for our ops team.")
 
 
+def ops_followup_message(lang: str) -> str:
+    return {
+        "en": "Our operations team will help with this change and follow up with you shortly.",
+        "hinglish": "Hamari ops team is badlav mein aapki madad karegi aur jald aapse sampark karegi.",
+        "hi": "हमारी ऑपरेशन्स टीम इस बदलाव में आपकी मदद करेगी और जल्द आपसे संपर्क करेगी।",
+        "ta": "எங்கள் செயல்பாட்டுக் குழு இந்த மாற்றத்தில் உதவி செய்து விரைவில் உங்களைத் தொடர்புகொள்ளும்.",
+    }.get(lang, "Our operations team will help with this change and follow up shortly.")
+
+
 def cancelled_confirm_message(lang: str) -> str:
     return {
         "en": "Okay, no change saved yet. Tell me what you'd prefer: a new date & slot, updated address, online prepaid payment, or return (RTO).",

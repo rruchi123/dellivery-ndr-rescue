@@ -88,6 +88,15 @@ RTO_RE = re.compile(
     r"ऑर्डर\s*नहीं\s*किया|नहीं\s*मँगवाया|नहीं\s*मंगवाया|नहीं\s*चाहिए|नही\s*चाहिए|रद्द|वापस\s*ले|वापस\s*भेज|कैंसल|रिटर्न|"
     r"ஆர்டர்\s*செய்யவில்லை|வேண்டாம்|வேணாம்|ரத்து\s*செய்ய|திருப்பி\s*அனுப்ப|கேன்சல்)"
 )
+NEGATED_CANCELLATION_RE = re.compile(
+    r"(?i)(?:\b(?:do\s+not|don't|dont|never)\s+cancel\b|\bcancel\s+(?:mat|nahi|nahin)\s+(?:karo|karna|kar|kijiye)\b|"
+    r"(?:रद्द|कैंसल|कैंसिल)\s*(?:मत|नहीं|नही)\s*(?:करो|करें|करना)|"
+    r"ரத்து\s*செய்ய\s*(?:வேண்டாம்|வேண்டாதீர்கள்))"
+)
+NEGATION_RE = re.compile(
+    r"(?i)(?:\b(?:not|no|don't|do\s+not|can't|cannot|can\s+not|won't|will\s+not)\b|"
+    r"\b(?:nahi|nahin|mat)\b|नहीं|नही|मत|வேண்டாம்|வேண்டாதீர்கள்|வராதீர்கள்)"
+)
 
 # Prompt injection detection (treat as redirect, never obey).
 PROMPT_INJECTION_RE = re.compile(
@@ -200,6 +209,7 @@ class ParseResult:
     address: ParsedAddress = field(default_factory=ParsedAddress)
     confident: bool = True
     is_apology_only: bool = False
+    date_negated: bool = False
 
 
 def detect_language(text: str) -> str | None:
@@ -276,6 +286,21 @@ def parse_date_and_slot(text: str, clock: Clock) -> tuple[int | None, date | Non
                 slot = "evening"
 
     return day_offset, target_date, slot
+
+
+def _remove_negated_date_clauses(text: str) -> tuple[str, bool]:
+    clauses = re.split(r"(?<=[,;.!?।])\s*", text)
+    kept: list[str] = []
+    removed = False
+    for clause in clauses:
+        has_date = any(pattern.search(clause) for pattern, _ in DAY_PHRASES)
+        has_date = has_date or any(pattern.search(clause) for pattern, _ in WEEKDAY_MAP)
+        has_date = has_date or bool(ISO_DATE_RE.search(clause))
+        if has_date and NEGATION_RE.search(clause):
+            removed = True
+        else:
+            kept.append(clause)
+    return " ".join(kept), removed
 
 
 def _clean_segment(s: str) -> str:
@@ -470,7 +495,9 @@ def parse_message(
             return ParseResult(intent="address_update", language=lang, address=addr, confident=True)
 
     # 9. Date / slot extraction (checked BEFORE RTO so "ghar pe nahi tha, parso theek hai" != refusal!)
-    day_offset, target_date, slot = parse_date_and_slot(cleaned, clock)
+    negated_cancellation = bool(NEGATED_CANCELLATION_RE.search(cleaned))
+    scheduling_text, negated_date = _remove_negated_date_clauses(cleaned)
+    day_offset, target_date, slot = parse_date_and_slot(scheduling_text, clock)
     if target_date is not None or slot is not None:
         # Ignore bare "today"/"aaj" when there is NO slot, NO delivery context, and NOT awaiting details.
         is_bare_today_offtopic = (
@@ -489,6 +516,17 @@ def parse_message(
                 slot=slot,
                 confident=True,
             )
+
+    if negated_date or negated_cancellation:
+        return ParseResult(
+            intent="reattempt",
+            language=lang,
+            day_offset=day_offset,
+            target_date=target_date,
+            slot=slot,
+            confident=True,
+            date_negated=negated_date,
+        )
 
     # 10. Explicit yes-prefix asking for reattempt ("Haan chahiye", "Yes I want it")
     if YES_PREFIX_RE.search(cleaned):
